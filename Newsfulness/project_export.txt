@@ -1,0 +1,4665 @@
+
+
+===== eslint.config.js =====
+
+import js from '@eslint/js'
+import globals from 'globals'
+import reactHooks from 'eslint-plugin-react-hooks'
+import reactRefresh from 'eslint-plugin-react-refresh'
+
+export default [
+  { ignores: ['dist'] },
+  {
+    files: ['**/*.{js,jsx}'],
+    languageOptions: {
+      ecmaVersion: 2020,
+      globals: globals.browser,
+      parserOptions: {
+        ecmaVersion: 'latest',
+        ecmaFeatures: { jsx: true },
+        sourceType: 'module',
+      },
+    },
+    plugins: {
+      'react-hooks': reactHooks,
+      'react-refresh': reactRefresh,
+    },
+    rules: {
+      ...js.configs.recommended.rules,
+      ...reactHooks.configs.recommended.rules,
+      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      'react-refresh/only-export-components': [
+        'warn',
+        { allowConstantExport: true },
+      ],
+    },
+  },
+]
+
+
+===== index.html =====
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="src\assets\newsfulness.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Newsfulness</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
+
+
+===== categorizeArticle.js =====
+
+import { split, toLower, map, pipe, uniq, flatten } from "ramda";
+import { handleSuffixes } from "./helpers/handleSuffixes.js";
+import { handleIrregulars } from "./helpers/handleIrregulars.js";
+import { keywordCategories } from "./helpers/keywordCategories.js";
+
+const getCategoriesFromWords = (baseWords) => {
+  const counts = {};
+
+  for (const word of baseWords) {
+    for (const [category, keywords] of Object.entries(keywordCategories)) {
+      if (keywords.includes(word)) {
+        counts[category] = (counts[category] || 0) + 1;
+      }
+    }
+  }
+
+  const totalMatches = Object.values(counts).reduce(
+    (sum, count) => sum + count,
+    0
+  );
+
+  if (totalMatches === 0) return [];
+
+  return Object.entries(counts)
+    .map(([category, count]) => ({
+      category,
+      percent: ((count / totalMatches) * 100).toFixed(2),
+    }))
+    .sort((a, b) => b.percent - a.percent);
+};
+
+export const categorizeArticle = async (text) => {
+  const words = split(/\s+/, text);
+  const baseWords = map(pipe(toLower, handleSuffixes, handleIrregulars))(words);
+
+  const matchedCategories = getCategoriesFromWords(baseWords);
+
+  return matchedCategories;
+};
+
+
+===== handleIrregulars.js =====
+
+import { irregularWords } from "./irregularWords.js";
+
+export const handleIrregulars = (word) => {
+  for (const [base, forms] of Object.entries(irregularWords)) {
+    if (Array.isArray(forms)) {
+      if (forms.includes(word)) return base;
+    } else {
+      if (forms === word) return base;
+    }
+  }
+  return word;
+};
+
+
+===== handleSuffixes.js =====
+
+export const handleSuffixes = (word) => {
+  const suffixes = ["ing", "ed", "ly", "es", "s", "ment", "ness"];
+  for (let suffix of suffixes) {
+    if (word.endsWith(suffix) && word.length > suffix.length + 2) {
+      return word.slice(0, -suffix.length);
+    }
+  }
+  return word;
+};
+
+
+===== irregularWords.js =====
+
+export const irregularWords = {
+  be: ["was/were", "been"],
+  begin: ["began", "begun"],
+  break: ["broke", "broken"],
+  bring: ["brought", "brought"],
+  buy: ["bought", "bought"],
+  build: ["built", "built"],
+  choose: ["chose", "chosen"],
+  come: ["came", "come"],
+  cost: ["cost", "cost"],
+  cut: ["cut", "cut"],
+  do: ["did", "done"],
+  draw: ["drew", "drawn"],
+  drive: ["drove", "driven"],
+  eat: ["ate", "eaten"],
+  feel: ["felt", "felt"],
+  find: ["found", "found"],
+  get: ["got", "got"],
+  give: ["gave", "given"],
+  go: ["went", "gone"],
+  have: ["had", "had"],
+  hear: ["heard", "heard"],
+  hold: ["held", "held"],
+  keep: ["kept", "kept"],
+  know: ["knew", "known"],
+  leave: ["left", "left"],
+  lead: ["led", "led"],
+  let: ["let", "let"],
+  lie: ["lay", "lain"],
+  lose: ["lost", "lost"],
+  make: ["made", "made"],
+  mean: ["meant", "meant"],
+  meet: ["met", "met"],
+  pay: ["paid", "paid"],
+  put: ["put", "put"],
+  run: ["ran", "run"],
+  say: ["said", "said"],
+  see: ["saw", "seen"],
+  sell: ["sold", "sold"],
+  send: ["sent", "sent"],
+  set: ["set", "set"],
+  sit: ["sat", "sat"],
+  speak: ["spoke", "spoken"],
+  spend: ["spent", "spent"],
+  stand: ["stood", "stood"],
+  take: ["took", "taken"],
+  teach: ["taught", "taught"],
+  tell: ["told", "told"],
+  think: ["thought", "thought"],
+  understand: ["understood", "understood"],
+  wear: ["wore", "worn"],
+  win: ["won", "won"],
+  write: ["wrote", "written"],
+  arise: ["arose", "arisen"],
+  awake: ["awoke", "awoken"],
+  bet: ["bet", "bet"],
+  bite: ["bit", "bitten"],
+  bleed: ["bled", "bled"],
+  cling: ["clung", "clung"],
+  creep: ["crept", "crept"],
+  deal: ["dealt", "dealt"],
+  dig: ["dug", "dug"],
+  flee: ["fled", "fled"],
+  forbid: ["forbade", "forbidden"],
+  forgive: ["forgave", "forgiven"],
+  freeze: ["froze", "frozen"],
+  hang: ["hung", "hung"],
+  hide: ["hid", "hidden"],
+  kneel: ["knelt", "knelt"],
+  quit: ["quit", "quit"],
+  rid: ["rid", "rid"],
+  rise: ["rose", "risen"],
+  sew: ["sewed", "sewn"],
+  shake: ["shook", "shaken"],
+  shrink: ["shrank", "shrunk"],
+  slide: ["slid", "slid"],
+  spit: ["spat", "spat"],
+  split: ["split", "split"],
+  spoil: ["spoiled/spoilt", "spoiled/spoilt"],
+  spring: ["sprang", "sprung"],
+  sting: ["stung", "stung"],
+  stink: ["stank", "stunk"],
+  strive: ["strove", "striven"],
+  swear: ["swore", "sworn"],
+  sweep: ["swept", "swept"],
+  swell: ["swelled", "swollen"],
+  swing: ["swung", "swung"],
+  tear: ["tore", "torn"],
+  thrive: ["throve/thrived", "thriven/thrived"],
+  throw: ["threw", "thrown"],
+  wake: ["woke", "woken"],
+  weep: ["wept", "wept"],
+  withdraw: ["withdrew", "withdrawn"],
+  withstand: ["withstood", "withstood"],
+  wring: ["wrung", "wrung"],
+  abyss: "abysses",
+  alumnus: "alumni",
+  analysis: "analyses",
+  aquarium: "aquaria",
+  arch: "arches",
+  atlas: "atlases",
+  axe: "axes",
+  baby: "babies",
+  bacterium: "bacteria",
+  batch: "batches",
+  beach: "beaches",
+  brush: "brushes",
+  bus: "buses",
+  calf: "calves",
+  chateau: "chateaux",
+  cherry: "cherries",
+  child: "children",
+  church: "churches",
+  circus: "circuses",
+  city: "cities",
+  cod: "cod",
+  copy: "copies",
+  crisis: "crises",
+  curriculum: "curricula",
+  deer: "deer",
+  dictionary: "dictionaries",
+  domino: "dominoes",
+  dwarf: "dwarves",
+  echo: "echoes",
+  elf: "elves",
+  emphasis: "emphases",
+  family: "families",
+  fax: "faxes",
+  fish: "fish",
+  flush: "flushes",
+  fly: "flies",
+  foot: "feet",
+  fungus: "fungi",
+  half: "halves",
+  hero: "heroes",
+  hippopotamus: "hippopotami",
+  hoax: "hoaxes",
+  hoof: "hooves",
+  index: "indexes",
+  iris: "irises",
+  kiss: "kisses",
+  knife: "knives",
+  lady: "ladies",
+  leaf: "leaves",
+  life: "lives",
+  loaf: "loaves",
+  man: "men",
+  mango: "mangoes",
+  memorandum: "memoranda",
+  mess: "messes",
+  moose: "moose",
+  motto: "mottoes",
+  mouse: "mice",
+  nanny: "nannies",
+  neurosis: "neuroses",
+  nucleus: "nuclei",
+  oasis: "oases",
+  octopus: "octopi",
+  party: "parties",
+  pass: "passes",
+  penny: "pennies",
+  person: "people",
+  plateau: "plateaux",
+  poppy: "poppies",
+  potato: "potatoes",
+  quiz: "quizzes",
+  reflex: "reflexes",
+  "runner-up": "runners-up",
+  scarf: "scarves",
+  scratch: "scratches",
+  series: "series",
+  sheaf: "sheaves",
+  sheep: "sheep",
+  shelf: "shelves",
+  "son-in-law": "sons-in-law",
+  species: "species",
+  splash: "splashes",
+  spy: "spies",
+  stitch: "stitches",
+  story: "stories",
+  syllabus: "syllabi",
+  tax: "taxes",
+  thesis: "theses",
+  thief: "thieves",
+  tomato: "tomatoes",
+  tooth: "teeth",
+  tornado: "tornadoes",
+  try: "tries",
+  volcano: "volcanoes",
+  waltz: "waltzes",
+  wash: "washes",
+  watch: "watches",
+  wharf: "wharves",
+  wife: "wives",
+  woman: "women",
+  antenna: "antennae",
+  appendix: "appendices",
+  bacterium: "bacteria",
+  basis: "bases",
+  cactus: "cacti",
+  crisis: "crises",
+  datum: "data",
+  diagnosis: "diagnoses",
+  focus: "foci",
+  formula: "formulae",
+  genus: "genera",
+  medium: "media",
+  oasis: "oases",
+  parenthesis: "parentheses",
+  phenomenon: "phenomena",
+  stimulus: "stimuli",
+  syllabus: "syllabi",
+  vertebra: "vertebrae",
+};
+
+
+===== keywordCategories.js =====
+
+export const keywordCategories = {
+  worldNews: [
+    "world",
+    "news",
+    "global",
+    "international",
+    "foreign",
+    "affairs",
+    "politics",
+    "government",
+    "conflict",
+    "war",
+    "peace",
+    "diplomacy",
+    "summit",
+    "treaty",
+    "alliance",
+    "election",
+    "leader",
+    "president",
+    "prime",
+    "minister",
+    "parliament",
+    "congress",
+    "nation",
+    "country",
+    "state",
+    "region",
+    "continent",
+    "economy",
+    "trade",
+    "market",
+    "finance",
+    "development",
+    "poverty",
+    "wealth",
+    "inequality",
+    "health",
+    "pandemic",
+    "epidemic",
+    "disease",
+    "vaccine",
+    "healthcare",
+    "environment",
+    "climate",
+    "change",
+    "sustainability",
+    "pollution",
+    "disaster",
+    "earthquake",
+    "flood",
+    "hurricane",
+    "typhoon",
+    "tsunami",
+    "wildfire",
+    "technology",
+    "innovation",
+    "digital",
+    "cybersecurity",
+    "science",
+    "research",
+    "discovery",
+    "space",
+    "exploration",
+    "culture",
+    "society",
+    "religion",
+    "tradition",
+    "language",
+    "art",
+    "music",
+    "film",
+    "literature",
+    "sport",
+    "football",
+    "soccer",
+    "basketball",
+    "tennis",
+    "olympics",
+    "human",
+    "rights",
+    "freedom",
+    "justice",
+    "law",
+    "crime",
+    "terrorism",
+    "security",
+    "migration",
+    "refugee",
+    "immigration",
+    "border",
+    "development",
+    "aid",
+    "humanitarian",
+    "crisis",
+    "conflict",
+    "resolution",
+    "peacekeeping",
+    "sanction",
+    "embargo",
+    "diplomatic",
+    "relations",
+    "foreign",
+    "policy",
+    "geopolitics",
+    "power",
+    "influence",
+    "bloc",
+    "union",
+    "organization",
+    "united",
+    "nations",
+    "european",
+    "union",
+    "nato",
+    "asean",
+    "g7",
+    "g20",
+    "summit",
+    "meeting",
+    "talks",
+    "negotiation",
+    "agreement",
+    "ceasefire",
+    "truce",
+    "resolution",
+    "statement",
+    "declaration",
+    "report",
+    "analysis",
+    "commentary",
+    "opinion",
+    "editorial",
+    "correspondent",
+    "journalist",
+    "media",
+    "coverage",
+    "breaking",
+    "developing",
+    "story",
+    "live",
+    "updates"
+  ],
+  politics: [
+    "govern",
+    "elect",
+    "vote",
+    "campaign",
+    "debate",
+    "rally",
+    "analyze",
+    "lobby",
+    "protest",
+    "reform",
+    "amend",
+    "review",
+    "judge",
+    "administer",
+    "regulate",
+    "tax",
+    "budget",
+    "spend",
+    "defend",
+    "secure",
+    "immigrate",
+    "welfare",
+    "speak",
+    "press",
+    "rule",
+    "power",
+    "authorize",
+    "lead",
+    "negotiate",
+    "compromise",
+    "polarize",
+    "opine",
+    "report",
+    "journal",
+    "inform",
+    "cybersecure",
+    "nationalize",
+    "globalize",
+    "sanction",
+    "peacekeep",
+    "conflict",
+    "resolve",
+    "sovereign",
+    "primary",
+    "generalize",
+    "impeach",
+    "resign",
+    "transition",
+    "civic",
+    "citizen",
+    "turnout",
+    "finance",
+    "donate",
+    "account",
+    "ethicize",
+    "mandate",
+    "refer",
+    "president",
+    "congress",
+    "parliament",
+    "senate",
+    "democracy",
+    "republic",
+    "liberal",
+    "conservative",
+    "policy",
+    "legislation",
+    "bill",
+    "law",
+    "voter",
+    "ballot",
+    "candidate",
+    "electorate",
+    "governance",
+    "cabinet",
+    "minister",
+    "secretary",
+    "ambassador",
+    "diplomacy",
+    "treaty",
+    "alliance",
+    "summit",
+    "polling",
+    "analysis",
+    "commentary",
+    "scandal",
+    "corruption",
+    "lobbying",
+    "activism",
+    "protest",
+    "demonstration",
+    "reform",
+    "amendment",
+    "review",
+    "federal",
+    "state",
+    "mayor",
+    "governor",
+    "bureaucracy",
+    "service",
+    "taxation",
+    "deficit",
+    "economy",
+    "healthcare",
+    "education",
+    "environment",
+    "energy",
+    "defense",
+    "security",
+    "immigration",
+    "welfare",
+    "rights",
+    "liberties",
+    "speech",
+    "press",
+    "justice",
+    "court",
+    "judge",
+    "jury",
+    "verdict",
+    "strategy",
+    "power",
+    "authority",
+    "leadership",
+    "negotiation",
+    "compromise",
+    "consensus",
+    "polarization",
+    "partisanship",
+    "climate",
+    "opinion",
+    "media",
+    "news",
+    "journalism",
+    "propaganda",
+    "disinformation",
+    "cybersecurity",
+    "nationalism",
+    "globalization",
+    "sanctions",
+    "war",
+    "peace",
+    "conflict",
+    "resolution",
+    "ideology",
+    "platform",
+    "agenda",
+    "caucus",
+    "primary",
+    "general",
+    "coalition",
+    "opposition",
+    "impeachment",
+    "resignation",
+    "transition",
+    "civics",
+    "citizenship",
+    "turnout",
+    "redistricting",
+    "finance",
+    "donations",
+    "transparency",
+    "accountability",
+    "ethics",
+    "regulations",
+    "mandate",
+    "referendum",
+  ],
+  economy: [
+    "economize",
+    "finance",
+    "market",
+    "invest",
+    "trade",
+    "share",
+    "bond",
+    "currency",
+    "exchange",
+    "inflate",
+    "deflate",
+    "recess",
+    "depress",
+    "grow",
+    "produce",
+    "consume",
+    "tariff",
+    "globalize",
+    "regulate",
+    "deregulate",
+    "manufacture",
+    "service",
+    "farm",
+    "innovate",
+    "entrepreneur",
+    "merge",
+    "acquire",
+    "bankrupt",
+    "profit",
+    "revenue",
+    "lose",
+    "hedge",
+    "capitalize",
+    "value",
+    "develop",
+    "infrastruct",
+    "research",
+    "consume",
+    "confide",
+    "price",
+    "retail",
+    "house",
+    "realize",
+    "forecast",
+    "outlook",
+    "sustain",
+    "green",
+    "emerge",
+    "develop",
+    "logistic",
+    "digitize",
+    "crypt",
+    "crisis",
+    "reform",
+    "unionize",
+    "bargain",
+    "minimize",
+    "efficientize",
+    "analyze",
+    "report",
+    "account",
+    "audit",
+    "fiscalize",
+    "earn",
+    "dividend",
+    "capitalize",
+    "trade",
+    "protect",
+    "sanction",
+    "policy",
+    "war",
+    "recess",
+    "economics",
+    "finance",
+    "business",
+    "market",
+    "investment",
+    "trading",
+    "shares",
+    "bonds",
+    "currency",
+    "inflation",
+    "deflation",
+    "recession",
+    "depression",
+    "growth",
+    "GDP",
+    "unemployment",
+    "employment",
+    "jobs",
+    "wages",
+    "salary",
+    "income",
+    "poverty",
+    "wealth",
+    "inequality",
+    "supply",
+    "demand",
+    "production",
+    "consumption",
+    "trade",
+    "import",
+    "export",
+    "tariffs",
+    "banking",
+    "loan",
+    "credit",
+    "debt",
+    "mortgage",
+    "deficit",
+    "tax",
+    "revenue",
+    "expenditure",
+    "austerity",
+    "stimulus",
+    "regulation",
+    "industry",
+    "manufacturing",
+    "agriculture",
+    "technology",
+    "innovation",
+    "merger",
+    "acquisition",
+    "bankruptcy",
+    "profit",
+    "revenue",
+    "loss",
+    "valuation",
+    "development",
+    "infrastructure",
+    "research",
+    "confidence",
+    "agreement",
+    "protectionism",
+    "sanctions",
+    "recession",
+  ],
+  technology: [
+    "compute",
+    "digital",
+    "artificial",
+    "intelligence",
+    "tech",
+    "information",
+    "virtual",
+    "reality",
+    "nano",
+    "cloud",
+    "online",
+    "hardware",
+    "software",
+    "network",
+    "internet",
+    "mobile",
+    "programming",
+    "algorithm",
+    "database",
+    "streaming",
+    "semiconductor",
+    "automation",
+    "robotics",
+    "innovation",
+    "cybersecurity",
+    "connectivity",
+    "digitalization",
+    "platform",
+    "application",
+    "interface",
+    "system",
+    "device",
+    "gadget",
+    "sensor",
+    "processor",
+    "memory",
+    "storage",
+    "display",
+    "camera",
+    "audio",
+    "wireless",
+    "broadband",
+    "telecom",
+    "mainframe",
+    "server",
+    "router",
+    "firewall",
+    "encryption",
+    "malware",
+    "firmware",
+    "integration",
+    "transformation",
+    "ecommerce",
+    "biometrics",
+    "wearable",
+    "immersive",
+    "quantum",
+    "augmented",
+    "machine",
+    "learning",
+    "neural",
+    "deep",
+    "data",
+    "analytics",
+    "iot",
+    "blockchain",
+    "cryptocurrency",
+    "coding",
+    "scripting",
+    "api",
+    "protocol",
+    "ethernet",
+    "wifi",
+    "bluetooth",
+    "gps",
+    "lcd",
+    "oled",
+    "touchscreen",
+    "scanner",
+    "printer",
+    "modem",
+    "browser",
+    "website",
+    "email",
+    "social",
+    "media",
+    "gaming",
+    "graphics",
+    "imaging",
+    "simulation",
+    "modeling",
+    "design",
+    "engineering",
+    "electronics",
+    "circuit",
+    "component",
+    "embedded",
+    "highfrequency",
+    "magnetic",
+    "superconduct",
+    "biotech",
+    "agritech",
+    "fintech",
+    "edtech",
+    "healthtech",
+    "cleantech",
+    "spacetech",
+    "proptech",
+    "martech",
+    "insurtech",
+    "legaltech",
+    "govtech",
+    "retailtech",
+    "traveltech",
+    "cyber",
+    "threat",
+    "privacy",
+    "security",
+    "cloud",
+    "computing",
+    "saas",
+    "paas",
+    "iaas",
+    "backend",
+    "frontend",
+    "mobilefirst",
+    "responsive",
+    "digitalnative",
+    "innovation",
+    "disruption",
+    "convergence",
+    "virtualization",
+    "automation",
+    "optimization",
+    "integration",
+    "connectivity",
+    "ubiquitous",
+    "pervasive",
+    "autonomous",
+    "smart",
+    "augmented",
+    "immersive",
+    "haptic",
+    "telepresence",
+    "nanotech",
+    "biocomputing",
+    "quantumcryptography",
+  ],
+  science: [
+    "science",
+    "biology",
+    "chemistry",
+    "physics",
+    "astronomy",
+    "geology",
+    "ecology",
+    "evolution",
+    "genetics",
+    "quantum",
+    "nuclear",
+    "organic",
+    "forensic",
+    "social",
+    "environmental",
+    "scientific",
+    "research",
+    "study",
+    "theory",
+    "hypothesis",
+    "experiment",
+    "analysis",
+    "discovery",
+    "innovation",
+    "technology",
+    "cosmos",
+    "universe",
+    "planet",
+    "star",
+    "galaxy",
+    "atom",
+    "molecule",
+    "element",
+    "compound",
+    "energy",
+    "matter",
+    "force",
+    "motion",
+    "light",
+    "sound",
+    "heat",
+    "magnetism",
+    "electricity",
+    "climate",
+    "weather",
+    "ocean",
+    "earthquake",
+    "volcano",
+    "life",
+    "cell",
+    "organism",
+    "disease",
+    "medicine",
+    "engineering",
+    "mathematics",
+    "computation",
+    "statistics",
+    "biotechnology",
+    "nanotechnology",
+    "neuroscience",
+    "paleontology",
+    "oceanography",
+    "climatology",
+    "virology",
+    "immunology",
+    "botany",
+    "zoology",
+    "microbiology",
+    "biochemistry",
+    "astrophysics",
+    "cosmology",
+    "geophysics",
+    "seismology",
+    "hydrology",
+    "meteorology",
+    "genomics",
+    "proteomics",
+    "bioinformatics",
+    "synthetic",
+    "biology",
+    "astrobiology",
+    "exoplanet",
+    "blackhole",
+    "spacetime",
+    "relativity",
+    "mechanics",
+    "thermodynamics",
+    "optics",
+    "acoustics",
+    "electromagnetism",
+    "plasma",
+    "cryogenics",
+    "materials",
+    "polymer",
+    "ceramic",
+    "metal",
+    "composite",
+    "catalysis",
+    "spectroscopy",
+    "chromatography",
+    "crystallography",
+    "simulation",
+    "modeling",
+    "algorithm",
+    "computation",
+    "informatics",
+    "robotics",
+    "automation",
+    "artificial",
+    "intelligence",
+    "machine",
+    "learning",
+    "deep",
+    "neural",
+    "network",
+    "data",
+    "analytics",
+    "visualization",
+    "sensor",
+    "instrument",
+    "telescope",
+    "microscope",
+    "spectrometer",
+    "accelerator",
+    "reactor",
+    "satellite",
+    "probe",
+    "mission",
+    "experimentation",
+    "observation",
+    "quantification",
+    "validation",
+    "peerreview",
+    "publication",
+    "academia",
+    "institute",
+    "laboratory",
+    "innovation",
+    "ethics",
+    "policy",
+    "funding",
+    "outreach",
+    "literacy",
+  ],
+  health: [
+    "health",
+    "medical",
+    "disease",
+    "cancer",
+    "diabetes",
+    "cardiology",
+    "neurology",
+    "psychiatry",
+    "pediatrics",
+    "geriatrics",
+    "oncology",
+    "virology",
+    "immunology",
+    "nutrition",
+    "fitness",
+    "wellness",
+    "therapy",
+    "treatment",
+    "diagnosis",
+    "symptom",
+    "vaccine",
+    "pandemic",
+    "epidemic",
+    "virus",
+    "bacteria",
+    "infection",
+    "inflammation",
+    "pain",
+    "recovery",
+    "research",
+    "study",
+    "prevention",
+    "medicine",
+    "doctor",
+    "nurse",
+    "hospital",
+    "clinic",
+    "pharmacy",
+    "drug",
+    "medication",
+    "surgery",
+    "rehabilitation",
+    "mental",
+    "physical",
+    "public",
+    "global",
+    "wellbeing",
+    "exercise",
+    "diet",
+    "sleep",
+    "stress",
+    "immunity",
+    "cardiovascular",
+    "respiratory",
+    "digestive",
+    "endocrine",
+    "nervous",
+    "skeletal",
+    "muscular",
+    "cellular",
+    "genetic",
+    "aging",
+    "allergy",
+    "arthritis",
+    "asthma",
+    "autism",
+    "dementia",
+    "depression",
+    "anxiety",
+    "obesity",
+    "stroke",
+    "trauma",
+    "addiction",
+    "nutrition",
+    "metabolism",
+    "hormone",
+    "enzyme",
+    "protein",
+    "vitamin",
+    "mineral",
+    "microbiome",
+    "genome",
+    "transcriptome",
+    "proteome",
+    "imaging",
+    "radiology",
+    "pathology",
+    "biopsy",
+    "screening",
+    "prognosis",
+    "mortality",
+    "morbidity",
+    "outbreak",
+    "quarantine",
+    "isolation",
+    "transmission",
+    "contagion",
+    "immunity",
+    "antigen",
+    "antibody",
+    "clinical",
+    "trial",
+    "efficacy",
+    "safety",
+    "regulation",
+    "policy",
+    "ethics",
+    "innovation",
+    "technology",
+    "telehealth",
+    "biomedical",
+    "informatics",
+    "genomics",
+    "proteomics",
+    "pharmacology",
+    "toxicology",
+    "epidemiology",
+    "biostatistics",
+    "rehabilitation",
+    "palliative",
+    "hospice",
+    "alternative",
+    "integrative",
+    "holistic",
+    "pediatric",
+    "geriatric",
+    "maternal",
+    "neonatal",
+    "dental",
+    "ophthalmology",
+    "dermatology",
+    "urology",
+    "gynecology",
+    "oncologic",
+    "surgical",
+    "acute",
+    "chronic",
+  ],
+  education: [
+    "education",
+    "school",
+    "learning",
+    "teaching",
+    "student",
+    "teacher",
+    "college",
+    "university",
+    "curriculum",
+    "academic",
+    "study",
+    "online",
+    "virtual",
+    "distance",
+    "higher",
+    "primary",
+    "secondary",
+    "tertiary",
+    "vocational",
+    "special",
+    "early",
+    "childhood",
+    "adult",
+    "literacy",
+    "numeracy",
+    "pedagogy",
+    "assessment",
+    "testing",
+    "grading",
+    "research",
+    "scholarship",
+    "faculty",
+    "professor",
+    "degree",
+    "diploma",
+    "certificate",
+    "training",
+    "development",
+    "instruction",
+    "classroom",
+    "elearning",
+    "technology",
+    "science",
+    "math",
+    "history",
+    "english",
+    "art",
+    "music",
+    "physical",
+    "health",
+    "philosophy",
+    "psychology",
+    "sociology",
+    "economics",
+    "politics",
+    "geography",
+    "language",
+    "culture",
+    "global",
+    "reform",
+    "policy",
+    "funding",
+    "literacy",
+    "preschool",
+    "kindergarten",
+    "elementary",
+    "middle",
+    "high",
+    "postsecondary",
+    "undergraduate",
+    "graduate",
+    "doctorate",
+    "masters",
+    "bachelors",
+    "associate",
+    "alumni",
+    "campus",
+    "course",
+    "module",
+    "lesson",
+    "tutorial",
+    "seminar",
+    "lecture",
+    "workshop",
+    "dissertation",
+    "thesis",
+    "assignment",
+    "examination",
+    "evaluation",
+    "accreditation",
+    "institution",
+    "academy",
+    "conservatory",
+    "institute",
+    "learning",
+    "platform",
+    "portal",
+    "resource",
+    "material",
+    "textbook",
+    "library",
+    "online",
+    "learning",
+    "blended",
+    "hybrid",
+    "personalized",
+    "adaptive",
+    "collaborative",
+    "inquirybased",
+    "experiential",
+    "projectbased",
+    "gamification",
+    "simulation",
+    "mentoring",
+    "tutoring",
+    "counseling",
+    "guidance",
+    "administration",
+    "principal",
+    "dean",
+    "rector",
+    "provost",
+    "chancellor",
+    "governance",
+    "trustee",
+    "endowment",
+    "scholar",
+    "fellow",
+    "researcher",
+    "innovator",
+    "entrepreneurship",
+    "citizenship",
+    "equity",
+    "inclusion",
+    "diversity",
+    "accessibility",
+    "wellbeing",
+    "development",
+    "technology",
+    "integration",
+    "digital",
+    "learning",
+    "artificial",
+    "intelligence",
+    "machine",
+    "learning",
+    "data",
+    "analytics",
+    "virtual",
+    "reality",
+    "augmented",
+    "reality",
+  ],
+  crime: [
+    "crime",
+    "murder",
+    "homicide",
+    "manslaughter",
+    "assault",
+    "battery",
+    "robbery",
+    "theft",
+    "burglary",
+    "larceny",
+    "fraud",
+    "embezzlement",
+    "arson",
+    "vandalism",
+    "kidnapping",
+    "extortion",
+    "bribery",
+    "corruption",
+    "cybercrime",
+    "hacking",
+    "phishing",
+    "malware",
+    "ransomware",
+    "identity",
+    "theft",
+    "drug",
+    "trafficking",
+    "smuggling",
+    "organized",
+    "crime",
+    "gang",
+    "mafia",
+    "terrorism",
+    "treason",
+    "espionage",
+    "felony",
+    "misdemeanor",
+    "arrest",
+    "detention",
+    "interrogation",
+    "investigation",
+    "evidence",
+    "witness",
+    "suspect",
+    "defendant",
+    "prosecutor",
+    "defense",
+    "attorney",
+    "judge",
+    "jury",
+    "verdict",
+    "sentence",
+    "prison",
+    "jail",
+    "incarceration",
+    "probation",
+    "parole",
+    "rehabilitation",
+    "law",
+    "enforcement",
+    "police",
+    "sheriff",
+    "detective",
+    "agent",
+    "justice",
+    "system",
+    "court",
+    "appeal",
+    "plea",
+    "bargain",
+    "arraignment",
+    "indictment",
+    "warrant",
+    "bail",
+    "arraignment",
+    "conviction",
+    "acquittal",
+    "forensics",
+    "criminology",
+    "victim",
+    "offender",
+    "juvenile",
+    "delinquency",
+    "whitecollar",
+    "crime",
+    "hate",
+    "crime",
+    "domestic",
+    "violence",
+    "sexual",
+    "assault",
+    "rape",
+    "stalking",
+    "manslaughter",
+    "negligence",
+    "conspiracy",
+    "accessory",
+    "accomplice",
+    "perjury",
+    "obstruction",
+    "justice",
+    "embezzle",
+    "forge",
+    "counterfeit",
+    "smuggle",
+    "traffic",
+    "coerce",
+    "intimidate",
+    "stalk",
+    "vandalize",
+    "burgle",
+    "rob",
+    "steal",
+    "assail",
+    "batter",
+    "murder",
+    "kill",
+    "arrest",
+    "detain",
+    "interrogate",
+    "investigate",
+    "prosecute",
+    "defend",
+    "judge",
+    "convict",
+    "acquit",
+    "sentence",
+    "imprison",
+    "rehabilitate",
+    "enforce",
+    "appeal",
+  ],
+  entertainment: [
+    "entertainment",
+    "film",
+    "movie",
+    "cinema",
+    "television",
+    "tv",
+    "show",
+    "series",
+    "episode",
+    "actor",
+    "actress",
+    "director",
+    "producer",
+    "screenwriter",
+    "script",
+    "genre",
+    "comedy",
+    "drama",
+    "action",
+    "thriller",
+    "horror",
+    "sci-fi",
+    "fantasy",
+    "romance",
+    "documentary",
+    "animation",
+    "indie",
+    "blockbuster",
+    "box",
+    "office",
+    "review",
+    "critic",
+    "award",
+    "oscar",
+    "emmy",
+    "golden",
+    "globe",
+    "festival",
+    "premiere",
+    "music",
+    "song",
+    "album",
+    "artist",
+    "singer",
+    "band",
+    "concert",
+    "tour",
+    "live",
+    "performance",
+    "genre",
+    "pop",
+    "rock",
+    "hip-hop",
+    "rap",
+    "country",
+    "electronic",
+    "jazz",
+    "classical",
+    "indie",
+    "award",
+    "grammy",
+    "chart",
+    "radio",
+    "podcast",
+    "streaming",
+    "dance",
+    "ballet",
+    "contemporary",
+    "performance",
+    "choreographer",
+    "theater",
+    "play",
+    "musical",
+    "actor",
+    "actress",
+    "stage",
+    "director",
+    "producer",
+    "script",
+    "review",
+    "award",
+    "tony",
+    "comedy",
+    "stand-up",
+    "comedian",
+    "joke",
+    "sketch",
+    "improv",
+    "gaming",
+    "video",
+    "game",
+    "console",
+    "pc",
+    "mobile",
+    "player",
+    "esports",
+    "streamer",
+    "review",
+    "award",
+    "book",
+    "novel",
+    "author",
+    "literature",
+    "fiction",
+    "non-fiction",
+    "review",
+    "award",
+    "art",
+    "painting",
+    "sculpture",
+    "photography",
+    "exhibition",
+    "artist",
+    "museum",
+    "gallery",
+    "review",
+    "award",
+    "celebrity",
+    "gossip",
+    "news",
+    "interview",
+    "red",
+    "carpet",
+    "fan",
+    "culture",
+    "pop",
+    "culture",
+    "trend",
+    "viral",
+    "meme",
+    "social",
+    "media",
+    "influencer",
+    "content",
+    "creator",
+    "vlog",
+    "youtube",
+    "tiktok",
+    "instagram",
+    "Oscars",
+    "Netflix",
+    "album",
+    "Hollywood",
+    "Bollywood",
+  ],
+  sports: [
+    "sports",
+    "football",
+    "soccer",
+    "basketball",
+    "baseball",
+    "tennis",
+    "golf",
+    "hockey",
+    "cricket",
+    "rugby",
+    "racing",
+    "swimming",
+    "athletics",
+    "track",
+    "field",
+    "volleyball",
+    "handball",
+    "boxing",
+    "mma",
+    "ufc",
+    "fighting",
+    "cycling",
+    "skiing",
+    "snowboarding",
+    "surfing",
+    "skateboarding",
+    "olympics",
+    "world",
+    "cup",
+    "championship",
+    "league",
+    "team",
+    "player",
+    "coach",
+    "manager",
+    "game",
+    "match",
+    "score",
+    "win",
+    "lose",
+    "draw",
+    "goal",
+    "point",
+    "run",
+    "set",
+    "inning",
+    "round",
+    "tournament",
+    "season",
+    "final",
+    "semifinal",
+    "quarterfinal",
+    "group",
+    "stage",
+    "competition",
+    "athlete",
+    "performance",
+    "record",
+    "stadium",
+    "arena",
+    "field",
+    "court",
+    "track",
+    "fan",
+    "supporter",
+    "spectator",
+    "news",
+    "update",
+    "result",
+    "analysis",
+    "interview",
+    "highlights",
+    "transfer",
+    "contract",
+    "draft",
+    "roster",
+    "injury",
+    "comeback",
+    "upset",
+    "victory",
+    "defeat",
+    "title",
+    "medal",
+    "podium",
+    "ranking",
+    "statistic",
+    "referee",
+    "umpire",
+    "official",
+    "foul",
+    "penalty",
+    "card",
+    "timeout",
+    "halftime",
+    "overtime",
+    "extra",
+    "time",
+    "amateur",
+    "professional",
+    "youth",
+    "college",
+    "international",
+    "national",
+    "local",
+    "club",
+    "federation",
+    "governing",
+    "body",
+    "doping",
+    "scandal",
+    "controversy",
+    "sponsor",
+    "merchandise",
+    "fantasy",
+    "betting",
+    "prediction",
+    "preview",
+    "recap",
+    "commentary",
+    "podcast",
+    "streaming",
+    "highlights",
+    "classic",
+    "legend",
+    "rivalry",
+    "derby",
+    "exhibition",
+    "training",
+    "practice",
+    "discipline",
+    "strategy",
+    "tactics",
+    "motivation",
+    "leadership",
+    "teamwork",
+    "spirit",
+    "passion",
+  ],
+  art: [
+    "art",
+    "painting",
+    "sculpture",
+    "drawing",
+    "photography",
+    "design",
+    "architecture",
+    "craft",
+    "digital",
+    "installation",
+    "performance",
+    "conceptual",
+    "abstract",
+    "realism",
+    "impressionism",
+    "surrealism",
+    "modern",
+    "contemporary",
+    "renaissance",
+    "baroque",
+    "gothic",
+    "neoclassical",
+    "romanticism",
+    "expressionism",
+    "cubism",
+    "fauvism",
+    "dada",
+    "pop",
+    "art",
+    "street",
+    "art",
+    "graffiti",
+    "illustration",
+    "calligraphy",
+    "typography",
+    "textile",
+    "ceramic",
+    "glass",
+    "metalwork",
+    "woodwork",
+    "jewelry",
+    "fashion",
+    "film",
+    "cinema",
+    "video",
+    "animation",
+    "performance",
+    "dance",
+    "theater",
+    "music",
+    "literature",
+    "poetry",
+    "prose",
+    "drama",
+    "artist",
+    "painter",
+    "sculptor",
+    "photographer",
+    "designer",
+    "architect",
+    "craftsman",
+    "illustrator",
+    "calligrapher",
+    "typographer",
+    "dancer",
+    "choreographer",
+    "actor",
+    "musician",
+    "writer",
+    "poet",
+    "author",
+    "playwright",
+    "gallery",
+    "museum",
+    "exhibition",
+    "studio",
+    "canvas",
+    "brush",
+    "palette",
+    "lens",
+    "camera",
+    "software",
+    "tool",
+    "material",
+    "technique",
+    "style",
+    "movement",
+    "theory",
+    "criticism",
+    "history",
+    "conservation",
+    "curator",
+    "collector",
+    "patron",
+    "funding",
+    "award",
+    "prize",
+    "festival",
+    "biennale",
+    "auction",
+    "market",
+    "education",
+    "school",
+    "class",
+    "workshop",
+    "inspiration",
+    "creativity",
+    "expression",
+    "imagination",
+    "vision",
+    "aesthetic",
+    "beauty",
+    "form",
+    "color",
+    "line",
+    "shape",
+    "texture",
+    "space",
+    "composition",
+    "perspective",
+    "symbolism",
+    "narrative",
+    "representation",
+    "abstraction",
+    "conceptualism",
+    "interpretation",
+    "critique",
+    "analysis",
+    "influence",
+    "legacy",
+    "contemporary",
+    "global",
+    "local",
+    "community",
+    "public",
+    "digital",
+    "new",
+    "media",
+    "installation",
+    "interactive",
+  ],
+  fashion: [
+    "fashion",
+    "style",
+    "clothing",
+    "apparel",
+    "wear",
+    "garment",
+    "dress",
+    "skirt",
+    "pants",
+    "jeans",
+    "shirt",
+    "top",
+    "blouse",
+    "sweater",
+    "jacket",
+    "coat",
+    "suit",
+    "tuxedo",
+    "gown",
+    "robe",
+    "lingerie",
+    "swimwear",
+    "activewear",
+    "outerwear",
+    "knitwear",
+    "denim",
+    "leather",
+    "silk",
+    "cotton",
+    "wool",
+    "linen",
+    "fabric",
+    "textile",
+    "trend",
+    "designer",
+    "model",
+    "runway",
+    "catwalk",
+    "collection",
+    "season",
+    "spring",
+    "summer",
+    "autumn",
+    "winter",
+    "haute",
+    "couture",
+    "prêt-à-porter",
+    "ready-to-wear",
+    "streetwear",
+    "vintage",
+    "retro",
+    "classic",
+    "modern",
+    "contemporary",
+    "avant-garde",
+    "luxury",
+    "high-end",
+    "fast",
+    "fashion",
+    "sustainable",
+    "ethical",
+    "brand",
+    "label",
+    "retail",
+    "shop",
+    "boutique",
+    "online",
+    "store",
+    "e-commerce",
+    "lookbook",
+    "campaign",
+    "editorial",
+    "magazine",
+    "vogue",
+    "elle",
+    "harper's",
+    "bazaar",
+    "influencer",
+    "blogger",
+    "stylist",
+    "photography",
+    "photographer",
+    "art",
+    "design",
+    "illustration",
+    "sketch",
+    "pattern",
+    "color",
+    "silhouette",
+    "accessory",
+    "shoe",
+    "bag",
+    "jewelry",
+    "hat",
+    "scarf",
+    "belt",
+    "glove",
+    "eyewear",
+    "watch",
+    "beauty",
+    "makeup",
+    "hair",
+    "grooming",
+    "culture",
+    "subculture",
+    "history",
+    "archive",
+    "textile",
+    "industry",
+    "manufacturing",
+    "supply",
+    "chain",
+    "sourcing",
+    "production",
+    "consumer",
+    "market",
+    "advertising",
+    "marketing",
+    "event",
+    "show",
+    "week",
+    "new",
+    "collection",
+    "capsule",
+    "collaboration",
+    "unisex",
+    "genderless",
+    "body",
+    "positive",
+    "inclusive",
+    "sizing",
+    "tailoring",
+    "alteration",
+    "embroidery",
+    "print",
+    "dye",
+    "embellishment",
+  ],
+  tourism: [
+    "tourism",
+    "travel",
+    "vacation",
+    "trip",
+    "holiday",
+    "getaway",
+    "adventure",
+    "exploration",
+    "destination",
+    "location",
+    "place",
+    "site",
+    "attraction",
+    "landmark",
+    "sightseeing",
+    "tour",
+    "guide",
+    "itinerary",
+    "package",
+    "deal",
+    "offer",
+    "discount",
+    "booking",
+    "reservation",
+    "hotel",
+    "accommodation",
+    "resort",
+    "hostel",
+    "guesthouse",
+    "airbnb",
+    "lodging",
+    "flight",
+    "airplane",
+    "airport",
+    "airline",
+    "ticket",
+    "transportation",
+    "car",
+    "rental",
+    "train",
+    "bus",
+    "cruise",
+    "ship",
+    "ferry",
+    "public",
+    "transport",
+    "map",
+    "direction",
+    "guidebook",
+    "information",
+    "center",
+    "local",
+    "culture",
+    "cuisine",
+    "food",
+    "drink",
+    "restaurant",
+    "cafe",
+    "bar",
+    "nightlife",
+    "shopping",
+    "souvenir",
+    "market",
+    "festival",
+    "event",
+    "activity",
+    "beach",
+    "sea",
+    "ocean",
+    "mountain",
+    "hike",
+    "nature",
+    "park",
+    "museum",
+    "art",
+    "history",
+    "ancient",
+    "ruin",
+    "heritage",
+    "world",
+    "heritage",
+    "unesco",
+    "national",
+    "park",
+    "wildlife",
+    "safari",
+    "ecotourism",
+    "sustainable",
+    "tourism",
+    "responsible",
+    "travel",
+    "adventure",
+    "tourism",
+    "backpacking",
+    "road",
+    "trip",
+    "solo",
+    "travel",
+    "group",
+    "travel",
+    "family",
+    "vacation",
+    "honeymoon",
+    "business",
+    "travel",
+    "medical",
+    "tourism",
+    "wellness",
+    "retreat",
+    "spa",
+    "luxury",
+    "travel",
+    "budget",
+    "travel",
+    "off-season",
+    "peak",
+    "season",
+    "visa",
+    "passport",
+    "currency",
+    "exchange",
+    "insurance",
+    "safety",
+    "security",
+    "emergency",
+    "language",
+    "phrasebook",
+    "local",
+    "customs",
+    "traditions",
+    "etiquette",
+    "souvenir",
+    "handicraft",
+    "local",
+    "art",
+    "experience",
+    "immersion",
+    "discovery",
+    "relaxation",
+    "recreation",
+    "attraction",
+    "hotspot",
+    "hidden",
+    "gem",
+    "recommendation",
+    "review",
+    "blog",
+    "vlog",
+    "social",
+    "media",
+    "influencer",
+    "promotion",
+    "marketing",
+    "industry",
+    "growth",
+    "impact",
+    "development",
+    "planning",
+    "management",
+  ],
+  cuisine: [
+    "cuisine",
+    "food",
+    "cooking",
+    "dish",
+    "recipe",
+    "ingredient",
+    "flavor",
+    "taste",
+    "aroma",
+    "texture",
+    "meal",
+    "breakfast",
+    "lunch",
+    "dinner",
+    "snack",
+    "appetizer",
+    "entrée",
+    "side",
+    "dessert",
+    "beverage",
+    "drink",
+    "chef",
+    "cook",
+    "restaurant",
+    "cafe",
+    "bistro",
+    "diner",
+    "eatery",
+    "kitchen",
+    "cookware",
+    "utensil",
+    "bake",
+    "fry",
+    "grill",
+    "roast",
+    "sauté",
+    "steam",
+    "boil",
+    "simmer",
+    "marinate",
+    "season",
+    "spice",
+    "herb",
+    "sauce",
+    "dressing",
+    "garnish",
+    "plating",
+    "presentation",
+    "nutrition",
+    "diet",
+    "vegetarian",
+    "vegan",
+    "gluten-free",
+    "organic",
+    "local",
+    "seasonal",
+    "farm-to-table",
+    "ethnic",
+    "international",
+    "regional",
+    "national",
+    "traditional",
+    "modern",
+    "fusion",
+    "fine",
+    "dining",
+    "casual",
+    "street",
+    "food",
+    "comfort",
+    "food",
+    "culture",
+    "heritage",
+    "history",
+    "art",
+    "science",
+    "gastronomy",
+    "culinary",
+    "academy",
+    "school",
+    "technique",
+    "preparation",
+    "preservation",
+    "fermentation",
+    "sous-vide",
+    "molecular",
+    "gastronomy",
+    "foodie",
+    "critic",
+    "review",
+    "blog",
+    "vlog",
+    "recipe",
+    "book",
+    "show",
+    "competition",
+    "event",
+    "festival",
+    "market",
+    "grocery",
+    "store",
+    "supermarket",
+    "produce",
+    "meat",
+    "poultry",
+    "fish",
+    "seafood",
+    "dairy",
+    "grain",
+    "legume",
+    "nut",
+    "seed",
+    "fruit",
+    "vegetable",
+    "oil",
+    "vinegar",
+    "sweet",
+    "savory",
+    "bitter",
+    "sour",
+    "umami",
+    "spicy",
+    "rich",
+    "delicate",
+    "fresh",
+    "homemade",
+    "gourmet",
+    "artisanal",
+    "processed",
+    "raw",
+    "cooked",
+    "baked",
+    "fried",
+    "grilled",
+    "roasted",
+    "steamed",
+    "boiled",
+    "local",
+    "specialty",
+  ],
+  transport: [
+    "transport",
+    "transportation",
+    "vehicle",
+    "car",
+    "automobile",
+    "truck",
+    "bus",
+    "train",
+    "airplane",
+    "flight",
+    "ship",
+    "boat",
+    "ferry",
+    "bicycle",
+    "bike",
+    "motorcycle",
+    "scooter",
+    "electric",
+    "autonomous",
+    "public",
+    "mass",
+    "transit",
+    "metro",
+    "subway",
+    "tram",
+    "light",
+    "rail",
+    "taxi",
+    "ride-sharing",
+    "uber",
+    "lyft",
+    "carpool",
+    "freight",
+    "shipping",
+    "logistics",
+    "cargo",
+    "delivery",
+    "aviation",
+    "maritime",
+    "railway",
+    "road",
+    "highway",
+    "street",
+    "lane",
+    "bridge",
+    "tunnel",
+    "interstate",
+    "turnpike",
+    "toll",
+    "traffic",
+    "congestion",
+    "parking",
+    "garage",
+    "lot",
+    "fuel",
+    "gasoline",
+    "diesel",
+    "charging",
+    "station",
+    "infrastructure",
+    "airport",
+    "station",
+    "port",
+    "harbor",
+    "terminal",
+    "route",
+    "map",
+    "direction",
+    "navigation",
+    "gps",
+    "timetable",
+    "schedule",
+    "delay",
+    "cancellation",
+    "ticket",
+    "fare",
+    "pass",
+    "commute",
+    "journey",
+    "trip",
+    "tour",
+    "tourism",
+    "business",
+    "commuting",
+    "safety",
+    "regulation",
+    "policy",
+    "planning",
+    "urban",
+    "rural",
+    "sustainable",
+    "green",
+    "mobility",
+    "emission",
+    "pollution",
+    "environment",
+    "innovation",
+    "technology",
+    "automation",
+    "electrification",
+    "connectivity",
+    "smart",
+    "city",
+    "supply",
+    "chain",
+    "distribution",
+    "network",
+    "management",
+    "efficiency",
+    "speed",
+    "access",
+    "accessibility",
+    "pricing",
+    "investment",
+    "development",
+    "research",
+    "future",
+  ],
+  realEstate: [
+    "realestate",
+    "property",
+    "house",
+    "home",
+    "apartment",
+    "condo",
+    "townhouse",
+    "land",
+    "acreage",
+    "estate",
+    "residence",
+    "dwelling",
+    "housing",
+    "commercial",
+    "residential",
+    "industrial",
+    "retail",
+    "office",
+    "building",
+    "development",
+    "construction",
+    "architecture",
+    "design",
+    "interior",
+    "exterior",
+    "layout",
+    "floorplan",
+    "squarefootage",
+    "acre",
+    "lot",
+    "parcel",
+    "zoning",
+    "urban",
+    "suburban",
+    "rural",
+    "location",
+    "neighborhood",
+    "community",
+    "amenities",
+    "view",
+    "waterfront",
+    "beachfront",
+    "mountain",
+    "city",
+    "market",
+    "value",
+    "price",
+    "cost",
+    "investment",
+    "equity",
+    "mortgage",
+    "loan",
+    "finance",
+    "interest",
+    "rate",
+    "downpayment",
+    "closing",
+    "costs",
+    "tax",
+    "assessment",
+    "appraisal",
+    "valuation",
+    "listing",
+    "sale",
+    "buy",
+    "sell",
+    "rent",
+    "lease",
+    "broker",
+    "agent",
+    "realtor",
+    "developer",
+    "contractor",
+    "inspection",
+    "repair",
+    "renovation",
+    "remodel",
+    "property",
+    "management",
+    "tenant",
+    "landlord",
+    "vacancy",
+    "occupancy",
+    "leasehold",
+    "freehold",
+    "title",
+    "deed",
+    "escrow",
+    "foreclosure",
+    "auction",
+    "listing",
+    "service",
+    "portal",
+    "website",
+    "search",
+    "listing",
+    "agent",
+    "directory",
+    "virtual",
+    "tour",
+    "open",
+    "house",
+    "staging",
+    "marketing",
+    "advertising",
+    "sign",
+    "negotiation",
+    "offer",
+    "acceptance",
+    "closing",
+    "transaction",
+    "investment",
+    "property",
+    "portfolio",
+    "flipping",
+    "fixer-upper",
+    "new",
+    "construction",
+    "pre-construction",
+    "off-plan",
+    "development",
+    "project",
+    "master-planned",
+    "community",
+    "green",
+    "building",
+    "sustainable",
+    "energy",
+    "efficient",
+    "smart",
+    "home",
+    "automation",
+    "security",
+    "insurance",
+    "policy",
+    "claim",
+  ],
+  energy: [
+    "energy",
+    "power",
+    "electricity",
+    "fuel",
+    "resource",
+    "renewable",
+    "nonrenewable",
+    "solar",
+    "wind",
+    "hydro",
+    "geothermal",
+    "biomass",
+    "nuclear",
+    "coal",
+    "oil",
+    "gas",
+    "natural",
+    "gas",
+    "petroleum",
+    "fossil",
+    "fuel",
+    "grid",
+    "transmission",
+    "distribution",
+    "generation",
+    "consumption",
+    "efficiency",
+    "conservation",
+    "sustainability",
+    "alternative",
+    "source",
+    "turbine",
+    "panel",
+    "dam",
+    "reactor",
+    "combustion",
+    "emission",
+    "carbon",
+    "footprint",
+    "climate",
+    "change",
+    "policy",
+    "regulation",
+    "market",
+    "industry",
+    "company",
+    "corporation",
+    "production",
+    "storage",
+    "battery",
+    "grid",
+    "scale",
+    "smart",
+    "grid",
+    "demand",
+    "response",
+    "load",
+    "balancing",
+    "supply",
+    "infrastructure",
+    "plant",
+    "station",
+    "exploration",
+    "drilling",
+    "mining",
+    "refining",
+    "processing",
+    "transport",
+    "pipeline",
+    "tanker",
+    "trucking",
+    "pricing",
+    "cost",
+    "investment",
+    "subsidy",
+    "incentive",
+    "research",
+    "development",
+    "innovation",
+    "technology",
+    "clean",
+    "energy",
+    "green",
+    "energy",
+    "nuclear",
+    "power",
+    "wind",
+    "farm",
+    "solar",
+    "farm",
+    "hydroelectric",
+    "power",
+    "tidal",
+    "wave",
+    "ocean",
+    "thermal",
+    "biofuel",
+    "ethanol",
+    "biodiesel",
+    "geothermal",
+    "power",
+    "energy",
+    "security",
+    "independence",
+    "transition",
+    "decarbonization",
+    "electrification",
+    "efficiency",
+    "standards",
+    "audit",
+    "management",
+    "storage",
+    "solutions",
+    "distributed",
+    "generation",
+    "microgrid",
+    "virtual",
+    "power",
+    "plant",
+    "hydrogen",
+    "fuel",
+    "cell",
+    "fusion",
+    "fission",
+  ],
+  social: [
+    "social",
+    "society",
+    "community",
+    "culture",
+    "interaction",
+    "network",
+    "group",
+    "relation",
+    "connection",
+    "engagement",
+    "behavior",
+    "norm",
+    "value",
+    "belief",
+    "attitude",
+    "trend",
+    "issue",
+    "problem",
+    "justice",
+    "equality",
+    "inequality",
+    "diversity",
+    "inclusion",
+    "equity",
+    "class",
+    "status",
+    "power",
+    "structure",
+    "institution",
+    "organization",
+    "movement",
+    "activism",
+    "change",
+    "policy",
+    "welfare",
+    "service",
+    "support",
+    "care",
+    "health",
+    "education",
+    "economy",
+    "politics",
+    "environment",
+    "urban",
+    "rural",
+    "global",
+    "local",
+    "demographics",
+    "population",
+    "migration",
+    "development",
+    "urbanization",
+    "globalization",
+    "communication",
+    "media",
+    "technology",
+    "internet",
+    "online",
+    "digital",
+    "platform",
+    "network",
+    "media",
+    "influence",
+    "trend",
+    "viral",
+    "meme",
+    "content",
+    "creator",
+    "vlog",
+    "blog",
+    "podcast",
+    "forum",
+    "group",
+    "profile",
+    "identity",
+    "interaction",
+    "engagement",
+    "connection",
+    "community",
+    "cyber",
+    "bullying",
+    "privacy",
+    "security",
+    "ethics",
+    "impact",
+    "research",
+    "study",
+    "analysis",
+    "theory",
+    "perspective",
+    "issue",
+    "problem",
+    "inequality",
+    "justice",
+    "movement",
+    "activism",
+    "change",
+    "awareness",
+    "advocacy",
+    "campaign",
+    "impact",
+    "action",
+    "responsibility",
+    "norm",
+    "value",
+    "belief",
+    "attitude",
+    "behavior",
+    "interaction",
+    "relation",
+    "connection",
+    "engagement",
+    "cohesion",
+    "capital",
+    "support",
+    "network",
+    "structure",
+    "institution",
+    "organization",
+  ],
+  weather: [
+    "weather",
+    "temperature",
+    "forecast",
+    "conditions",
+    "outlook",
+    "today",
+    "tomorrow",
+    "daily",
+    "weekly",
+    "hourly",
+    "current",
+    "high",
+    "low",
+    "average",
+    "record",
+    "heat",
+    "cold",
+    "warm",
+    "cool",
+    "mild",
+    "freezing",
+    "boiling",
+    "humidity",
+    "wind",
+    "speed",
+    "direction",
+    "gust",
+    "breeze",
+    "storm",
+    "rain",
+    "shower",
+    "downpour",
+    "drizzle",
+    "snow",
+    "flurry",
+    "blizzard",
+    "ice",
+    "sleet",
+    "hail",
+    "sun",
+    "sunny",
+    "cloud",
+    "cloudy",
+    "partly",
+    "cloudy",
+    "overcast",
+    "fog",
+    "mist",
+    "smog",
+    "ozone",
+    "uv",
+    "index",
+    "pressure",
+    "barometric",
+    "front",
+    "system",
+    "climate",
+    "pattern",
+    "change",
+    "global",
+    "warming",
+    "extreme",
+    "event",
+    "alert",
+    "warning",
+    "advisory",
+    "watch",
+    "severe",
+    "thunderstorm",
+    "hurricane",
+    "typhoon",
+    "cyclone",
+    "tornado",
+    "flood",
+    "drought",
+    "heatwave",
+    "cold",
+    "snap",
+    "air",
+    "quality",
+    "pollen",
+    "count",
+    "season",
+    "spring",
+    "summer",
+    "autumn",
+    "winter",
+    "equinox",
+    "solstice",
+    "meteorology",
+    "atmospheric",
+    "science",
+    "prediction",
+    "model",
+    "radar",
+    "satellite",
+    "station",
+    "report",
+    "update",
+    "map",
+    "local",
+    "national",
+    "international",
+    "maritime",
+    "aviation",
+    "agriculture",
+    "impact",
+    "safety",
+    "preparedness",
+  ],
+  viralNews: [
+    "viral",
+    "trending",
+    "internet",
+    "social",
+    "media",
+    "news",
+    "story",
+    "video",
+    "photo",
+    "post",
+    "share",
+    "like",
+    "comment",
+    "reaction",
+    "online",
+    "digital",
+    "platform",
+    "fame",
+    "sensation",
+    "buzz",
+    "hype",
+    "memes",
+    "challenges",
+    "pranks",
+    "odd",
+    "bizarre",
+    "unusual",
+    "unexpected",
+    "amazing",
+    "shocking",
+    "funny",
+    "hilarious",
+    "heartwarming",
+    "inspiring",
+    "controversial",
+    "outrageous",
+    "publicity",
+    "attention",
+    "worldwide",
+    "global",
+    "widespread",
+    "rapid",
+    "spread",
+    "amplified",
+    "algorithm",
+    "feed",
+    "explore",
+    "page",
+    "influencer",
+    "creator",
+    "content",
+    "generation",
+    "user",
+    "engagement",
+    "interaction",
+    "community",
+    "phenomenon",
+    "moment",
+    "zeitgeist",
+    "culture",
+    "pop",
+    "culture",
+    "trend",
+    "digital",
+    "native",
+    "online",
+    "culture",
+    "social",
+    "networking",
+    "microblogging",
+    "image",
+    "sharing",
+    "live",
+    "streaming",
+    "short-form",
+    "content",
+    "user-generated",
+    "content",
+    "digital",
+    "marketing",
+    "social",
+    "marketing",
+    "brand",
+    "awareness",
+    "virality",
+    "reach",
+    "impact",
+    "influence",
+    "conversation",
+    "discussion",
+    "debate",
+    "backlash",
+    "criticism",
+    "support",
+    "reaction",
+    "response",
+    "sensation",
+    "star",
+    "celebrity",
+    "instant",
+    "fame",
+    "online",
+    "persona",
+    "digital",
+    "footprint",
+    "internet",
+    "culture",
+    "web",
+    "culture",
+    "social",
+    "landscape",
+    "digital",
+    "sphere",
+    "online",
+    "world",
+    "connectedness",
+    "global",
+    "village",
+    "cyber",
+    "space",
+    "real-time",
+    "updates",
+    "breaking",
+    "developing",
+    "story",
+    "live",
+    "coverage",
+  ],
+};
+
+
+===== scrape.js =====
+
+import axios from "axios";
+import unfluff from "unfluff";
+import { sendArticleToHasura } from "./sendToHasura.js";
+import { parse } from "graphql";
+import { categorizeArticle } from "./categorization/categorizeArticle.js";
+
+const urls = [
+  "https://www.npr.org/2025/04/30/nx-s1-5381149/trump-republicans-student-loan-repayment",
+
+];
+
+const scrape = async (articleUrls) => {
+  for (const url of articleUrls) {
+    const res = await axios.get(url);
+    const parsed = unfluff(res.data);
+
+    const categories = await categorizeArticle(
+      parsed.title + " " + parsed.text
+    );
+
+    const articleDetails = {
+      title: parsed.title,
+      content: parsed.text,
+      date: parsed.date,
+      publisher: parsed.publisher,
+      url: url,
+      image: parsed.image,
+      categories,
+    };
+
+    await sendArticleToHasura(articleDetails);
+    console.log(`✅ Sent: ${articleDetails.title}`);
+  }
+};
+
+scrape(urls);
+
+
+===== sendToHasura.js =====
+
+import { GraphQLClient, gql } from "graphql-request";
+
+const HASURA_URL = "http://localhost:8080/v1/graphql";
+
+const client = new GraphQLClient(HASURA_URL);
+
+const mutation = gql`
+  mutation InsertArticleWithCategories(
+    $title: String!
+    $content: String!
+    $published_at: timestamptz
+    $source: String!
+    $url: String!
+    $image_url: String!
+    $categories: [article_categories_insert_input!]!
+  ) {
+    insert_articles_one(
+      object: {
+        title: $title
+        content: $content
+        published_at: $published_at
+        source: $source
+        url: $url
+        image_url: $image_url
+        article_categories: { data: $categories }
+      }
+    ) {
+      id
+    }
+  }
+`;
+
+export const sendArticleToHasura = async (articleDetails) => {
+  try {
+    await client.request(mutation, {
+      title: articleDetails.title,
+      content: articleDetails.content,
+      published_at: articleDetails.date,
+      source: articleDetails.publisher,
+      url: articleDetails.url,
+      image_url: articleDetails.image,
+      categories: articleDetails.categories,
+    });
+  } catch (err) {
+    console.error(
+      "❌ Failed to send article:",
+      err.message
+    );
+  }
+};
+
+
+===== App.jsx =====
+
+import { Box, createTheme, CssBaseline, ThemeProvider } from "@mui/material";
+import ToolBar from "./components/toolbar";
+import { useState } from "react";
+import LoginDialog from "./components/login";
+import ArticleList from "./components/articleList/articleList";
+import PageLayout from "./components/pageLayout";
+import ArticleView from "./components/articleView/articleView";
+import { useSubscription } from "@apollo/client";
+import { GET_USER_INTERESTS } from "./hasura/subscriptions/user_interests";
+
+const theme = createTheme({
+  palette: {
+    background: {
+      default: "#E3F2FD",
+    },
+  },
+});
+
+const App = () => {
+  const [userDetails, setUserDetails] = useState(null);
+  const [loginDialogOpen, setLoginDialogOpen] = useState(false);
+  const [currentArticle, setCurrentArticle] = useState(null);
+  const openLoginDialog = () => {
+    setLoginDialogOpen(true);
+  };
+
+  const { data: userInterests, loading: userInterestsLoading } = useSubscription(
+    GET_USER_INTERESTS,
+    {
+      variables: { user_id: userDetails?.id },
+    }
+  );
+
+  return (
+    <ThemeProvider theme={theme}>
+      <CssBaseline />
+      <PageLayout>
+        <Box
+          sx={{
+            display: "flex",
+            flexDirection: "column",
+            minHeight: "100vh",
+            width: "100vw",
+            overflowX: "hidden",
+            paddingTop: "64px",
+          }}
+        >
+          <ToolBar
+            userDetails={userDetails}
+            setUserDetails={setUserDetails}
+            setCurrentArticle={setCurrentArticle}
+            openLoginDialog={openLoginDialog}
+          />
+
+          <Box
+            sx={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "stretch",
+              flexGrow: 1,
+            }}
+          >
+            {currentArticle ? (
+              <ArticleView
+                article={currentArticle}
+                setCurrentArticle={setCurrentArticle}
+                userDetails={userDetails}
+                userInterests={userInterests}
+              />
+            ) : (
+              <ArticleList
+                setCurrentArticle={setCurrentArticle}
+                userDetails={userDetails}
+                userInterests={userInterests}
+                userInterestsLoading={userInterestsLoading}
+              />
+            )}
+
+            {loginDialogOpen && (
+              <LoginDialog
+                loginDialogOpen={loginDialogOpen}
+                setLoginDialogOpen={setLoginDialogOpen}
+                setUserDetails={setUserDetails}
+              />
+            )}
+          </Box>
+        </Box>
+      </PageLayout>
+    </ThemeProvider>
+  );
+};
+
+export default App;
+
+
+===== articleComment.jsx =====
+
+import React from "react";
+import { Avatar, Typography, Box } from "@mui/material";
+import { stringAvatar } from "../../utils/toolbar";
+
+const classes = {
+  comment: {
+    display: "flex",
+    gap: 2,
+    padding: (theme) => theme.spacing(2),
+    borderBottom: (theme) => `1px solid ${theme.palette.divider}`,
+    alignItems: "flex-start",
+  },
+  header: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 0.5,
+    marginBottom: 1,
+  },
+  author: {
+    fontWeight: "bold",
+  },
+  timestamp: {
+    fontSize: "0.8rem",
+    color: "text.secondary",
+  },
+  text: {
+    marginTop: 0,
+    wordBreak: "break-word",
+  },
+};
+
+const ArticleComment = ({ author, text, timestamp }) => {
+  const formattedTimestamp = new Date(timestamp).toLocaleString();
+
+  return (
+    <Box sx={classes.comment}>
+      <Avatar {...stringAvatar(author)} />
+      <Box sx={{ flexGrow: 1 }}>
+        <Box sx={classes.header}>
+          <Typography variant="subtitle1" sx={classes.author}>
+            {author}
+          </Typography>
+          <Typography variant="caption" sx={classes.timestamp}>
+            {formattedTimestamp}
+          </Typography>
+        </Box>
+        <Typography variant="body2" sx={classes.text}>
+          {text}
+        </Typography>
+      </Box>
+    </Box>
+  );
+};
+
+export default ArticleComment;
+
+
+===== articleDisplay.jsx =====
+
+import { useMutation } from "@apollo/client";
+import {
+  Card,
+  CardActionArea,
+  CardContent,
+  CardMedia,
+  Typography,
+  Box,
+} from "@mui/material";
+import { UPDATE_USER_INTERESTS } from "../../hasura/mutations/user_interests";
+import React from "react";
+
+const classes = {
+  card: {
+    maxWidth: 300,
+    marginBottom: 5,
+  },
+  media: {
+    height: 200,
+  },
+  title: {
+    marginBottom: 1,
+  },
+  content: {
+    marginBottom: 1,
+  },
+  footer: {
+    display: "flex",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+  },
+};
+
+const ArticleDisplay = ({
+  article,
+  setCurrentArticle,
+  userDetails,
+  userInterests,
+}) => {
+  const [updateInterests] = useMutation(UPDATE_USER_INTERESTS);
+
+  const handleArticleClick = () => {
+    if (userDetails && userInterests) {
+      const existingInterestsMap = {};
+      userInterests.user_interests.forEach(({ category, percent }) => {
+        existingInterestsMap[category] = percent;
+      });
+
+      article.article_categories.forEach(({ category, percent }) => {
+        if (existingInterestsMap[category] != null) {
+          existingInterestsMap[category] += percent;
+        } else {
+          existingInterestsMap[category] = percent;
+        }
+      });
+
+      const mergedInterests = Object.entries(existingInterestsMap).map(
+        ([category, percent]) => ({
+          user_id: userDetails.id,
+          category,
+          percent,
+        })
+      );
+
+      updateInterests({ variables: { interests: mergedInterests } });
+    }
+    setCurrentArticle(article);
+  };
+
+  return (
+    <Card sx={classes.card}>
+      <CardActionArea
+        onClick={handleArticleClick}
+        target="_blank"
+        rel="noopener"
+      >
+        {article.image_url && (
+          <CardMedia
+            component="img"
+            image={article.image_url}
+            alt={article.title}
+            sx={classes.media}
+          />
+        )}
+        <CardContent>
+          <Typography
+            variant="h6"
+            component="div"
+            gutterBottom
+            noWrap
+            sx={classes.title}
+          >
+            {article.title}
+          </Typography>
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            noWrap
+            sx={classes.content}
+          >
+            {article.content}
+          </Typography>
+          <Box sx={classes.footer}>
+            <Typography variant="caption" color="text.secondary">
+              {article.source}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              {new Date(article.published_at).toLocaleString()}
+            </Typography>
+          </Box>
+        </CardContent>
+      </CardActionArea>
+    </Card>
+  );
+};
+
+export default ArticleDisplay;
+
+
+===== articleList.jsx =====
+
+import { useSubscription } from "@apollo/client";
+import { Grid, CircularProgress, Typography } from "@mui/material";
+import { GET_ARTICLES } from "../../hasura/subscriptions/articles";
+import ArticleDisplay from "../articleDisplay/articleDisplay";
+import { useState, useEffect } from "react";
+
+const calculateArticlePriority = (article, userInterests) => {
+  let priorityScore = 0;
+  for (const articleCategory of article.article_categories) {
+    const matchingInterest = userInterests?.find(
+      (interest) => interest.category === articleCategory.category
+    );
+    if (matchingInterest) {
+      priorityScore += matchingInterest.percent;
+    }
+  }
+  return priorityScore;
+};
+
+const sortArticles = (articles, userDetails, userInterests) => {
+  if (articles && userDetails && userInterests?.user_interests) {
+    return [...articles].sort((articleA, articleB) => {
+      const priorityA = calculateArticlePriority(
+        articleA,
+        userInterests.user_interests
+      );
+      const priorityB = calculateArticlePriority(
+        articleB,
+        userInterests.user_interests
+      );
+
+      if (priorityA > priorityB) {
+        return -1;
+      }
+      if (priorityA < priorityB) {
+        return 1;
+      }
+      return 0;
+    });
+  }
+  return articles || [];
+};
+
+const ArticleList = ({
+  setCurrentArticle,
+  userDetails,
+  userInterests,
+  userInterestsLoading,
+}) => {
+  const [articleList, setArticleList] = useState([]);
+
+  const { data, loading, error } = useSubscription(GET_ARTICLES);
+
+  useEffect(() => {
+    if (data?.articles) {
+      const processedArticles = sortArticles(
+        data.articles,
+        userDetails,
+        userInterests
+      );
+      setArticleList(processedArticles);
+    }
+  }, [data, userInterests, userDetails]);
+
+  if (loading || userInterestsLoading) return <CircularProgress />;
+  if (error) return <Typography color="error">Error: {error}</Typography>;
+
+  return (
+    <Grid
+      container
+      spacing={3}
+      justifyContent="center"
+      alignItems="center"
+      sx={{ maxWidth: "60%", marginTop: "2rem" }}
+    >
+      {articleList.map((article) => (
+        <Grid item xs={12} sm={6} md={4} key={article.id}>
+          <ArticleDisplay
+            article={article}
+            setCurrentArticle={setCurrentArticle}
+            userDetails={userDetails}
+            userInterests={userInterests}
+          />
+        </Grid>
+      ))}
+    </Grid>
+  );
+};
+
+export default ArticleList;
+
+
+===== articleView.jsx =====
+
+import {
+  Box,
+  Typography,
+  IconButton,
+  Chip,
+  Stack,
+  Button,
+} from "@mui/material";
+import { useLazyQuery, useMutation } from "@apollo/client";
+import CloseIcon from "@mui/icons-material/Close";
+import FavoriteIcon from "@mui/icons-material/Favorite";
+import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
+import CommentSection from "../commentSection/commentSection";
+import { UPDATE_USER_INTERESTS } from "../../hasura/mutations/user_interests";
+import { LIKE_MUTATION, UNLIKE_MUTATION } from "../../hasura/mutations/likes";
+import { useEffect, useState } from "react";
+import { LIKE_QUERY } from "../../hasura/queries/likes";
+
+const ArticleView = ({
+  article,
+  setCurrentArticle,
+  userDetails,
+  userInterests,
+}) => {
+  const [updateInterests] = useMutation(UPDATE_USER_INTERESTS);
+  const [likeArticle] = useMutation(LIKE_MUTATION);
+  const [unlikeArticle] = useMutation(UNLIKE_MUTATION);
+  const [liked, setLiked] = useState(false);
+
+  const [fetchLike, { data: likeData }] = useLazyQuery(LIKE_QUERY);
+
+  useEffect(() => {
+    if (userDetails) {
+      fetchLike({
+        variables: {
+          article_id: article.id,
+          user_id: userDetails.id,
+        },
+      });
+    }
+  }, [userDetails, article.id, fetchLike]);
+
+  useEffect(() => {
+    if (likeData && likeData.likes.length > 0) {
+      setLiked(true);
+    } else {
+      setLiked(false);
+    }
+  }, [likeData]);
+
+  const handleArticleLike = () => {
+    if (userDetails && userInterests) {
+      const existingInterestsMap = {};
+      userInterests.user_interests.forEach(({ category, percent }) => {
+        existingInterestsMap[category] = percent;
+      });
+
+      article.article_categories.forEach(({ category, percent }) => {
+        if (existingInterestsMap[category] != null) {
+          existingInterestsMap[category] += percent;
+        } else {
+          existingInterestsMap[category] = percent;
+        }
+      });
+
+      const mergedInterests = Object.entries(existingInterestsMap).map(
+        ([category, percent]) => ({
+          user_id: userDetails.id,
+          category,
+          percent,
+        })
+      );
+
+      updateInterests({ variables: { interests: mergedInterests } });
+    }
+  };
+
+  const handleArticleUnlike = () => {
+    if (userDetails && userInterests) {
+      const existingInterestsMap = {};
+      userInterests.user_interests.forEach(({ category, percent }) => {
+        existingInterestsMap[category] = percent;
+      });
+
+      article.article_categories.forEach(({ category, percent }) => {
+        if (existingInterestsMap[category] != null) {
+          existingInterestsMap[category] -= percent;
+        }
+      });
+
+      const mergedInterests = Object.entries(existingInterestsMap).map(
+        ([category, percent]) => ({
+          user_id: userDetails.id,
+          category,
+          percent,
+        })
+      );
+
+      updateInterests({ variables: { interests: mergedInterests } });
+    }
+  };
+
+  const handleLikeToggle = async () => {
+    if (!userDetails) return;
+    if (!liked) {
+      handleArticleLike();
+      await likeArticle({
+        variables: { article_id: article.id, user_id: userDetails.id },
+      });
+    } else {
+      handleArticleUnlike();
+      await unlikeArticle({
+        variables: { article_id: article.id, user_id: userDetails.id },
+      });
+    }
+
+    fetchLike({
+      variables: { article_id: article.id, user_id: userDetails.id },
+      fetchPolicy: "network-only",
+    });
+  };
+
+  return (
+    <Box
+      sx={{
+        backgroundColor: "white",
+        overflowY: "auto",
+        width: "61%",
+        height: "100%",
+        p: 4,
+        position: "relative",
+      }}
+    >
+      <IconButton
+        sx={{ position: "absolute", right: 16, top: 16 }}
+        onClick={() => setCurrentArticle(null)}
+      >
+        <CloseIcon />
+      </IconButton>
+
+      {userDetails && (
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{ position: "absolute", right: 70, top: 16 }}
+        >
+          <Button
+            variant="contained"
+            color={liked ? "error" : "secondary"}
+            startIcon={liked ? <FavoriteIcon /> : <FavoriteBorderIcon />}
+            onClick={handleLikeToggle}
+          >
+            {liked ? "Liked" : "Like"}
+          </Button>
+        </Stack>
+      )}
+
+      <Typography variant="h4" gutterBottom sx={{ mt: 6 }}>
+        {article.title}
+      </Typography>
+
+      <Typography variant="caption" color="text.secondary" gutterBottom>
+        {article.source} • {new Date(article.published_at).toLocaleString()}
+      </Typography>
+
+      {article.article_categories?.length > 0 && (
+        <Stack direction="row" spacing={1} sx={{ mt: 2, flexWrap: "wrap" }}>
+          {article.article_categories.map(({ category }, index) => (
+            <Chip
+              key={index}
+              label={category}
+              variant="outlined"
+              color="primary"
+            />
+          ))}
+        </Stack>
+      )}
+
+      {article.image_url && (
+        <Box
+          component="img"
+          src={article.image_url}
+          alt={article.title}
+          sx={{ width: "100%", maxHeight: 400, objectFit: "cover", mt: 2 }}
+        />
+      )}
+
+      <Typography variant="body1" sx={{ mt: 3 }}>
+        {article.content}
+      </Typography>
+
+      <CommentSection article_id={article.id} userDetails={userDetails} />
+    </Box>
+  );
+};
+
+export default ArticleView;
+
+
+===== commentSection.jsx =====
+
+import React, { useState } from "react";
+import { useQuery, useMutation } from "@apollo/client";
+import { GET_COMMENTS } from "../../hasura/queries/comments";
+import { ADD_COMMENT } from "../../hasura/mutations/comments";
+import {
+  CircularProgress,
+  Typography,
+  Box,
+  TextField,
+  Button,
+  Avatar,
+} from "@mui/material";
+import ArticleComment from "../articleComment/articleComment";
+import { stringAvatar } from "../../utils/toolbar";
+
+const classes = {
+  commentSection: {
+    mt: 3,
+  },
+  commentList: {
+    mt: 2,
+  },
+  newComment: {
+    display: "flex",
+    gap: 2,
+    mt: 3,
+    alignItems: "flex-start",
+  },
+  textField: {
+    flexGrow: 1,
+  },
+  button: {
+    mt: 2,
+  },
+  loginMessage: {
+    mt: 2,
+    color: "textSecondary",
+  },
+};
+
+const CommentSection = ({ article_id, userDetails }) => {
+  const { data, loading, error, refetch } = useQuery(GET_COMMENTS, {
+    variables: { article_id: article_id },
+  });
+  const [newCommentText, setNewCommentText] = useState("");
+  const [addComment, { loading: addingComment, error: addCommentError }] =
+    useMutation(ADD_COMMENT);
+
+  const handleCommentSubmit = async () => {
+    if (newCommentText.trim() && userDetails) {
+      try {
+        await addComment({
+          variables: {
+            article_id: article_id,
+            author: userDetails.username,
+            content: newCommentText,
+          },
+        });
+        setNewCommentText("");
+        refetch(); 
+      } catch (err) {
+        console.error("Error adding comment:", err);
+      }
+    }
+  };
+
+  if (loading) return <CircularProgress />;
+  if (error)
+    return <Typography color="error">Error: {error.message}</Typography>;
+  if (addCommentError)
+    return (
+      <Typography color="error">
+        Error adding comment: {addCommentError.message}
+      </Typography>
+    );
+
+  return (
+    <Box sx={classes.commentSection}>
+      <Typography variant="h6" gutterBottom>
+        Comments
+      </Typography>
+
+      {userDetails ? (
+        <Box sx={classes.newComment}>
+          <Avatar {...stringAvatar(userDetails.username)} />
+          <TextField
+            label="Write a new comment..."
+            multiline
+            rows={2}
+            variant="outlined"
+            fullWidth
+            value={newCommentText}
+            onChange={(e) => setNewCommentText(e.target.value)}
+            sx={classes.textField}
+          />
+          <Button
+            variant="contained"
+            color="primary"
+            onClick={handleCommentSubmit}
+            disabled={addingComment || !newCommentText.trim()}
+            sx={classes.button}
+          >
+            {addingComment ? "Posting..." : "Post"}
+          </Button>
+        </Box>
+      ) : (
+        <Typography variant="body2" sx={classes.loginMessage}>
+          Log in to leave a comment.
+        </Typography>
+      )}
+
+      <Box sx={classes.commentList}>
+        {data?.comments &&
+          data.comments.map((comment) => (
+            <ArticleComment
+              key={comment.id}
+              author={comment.author}
+              text={comment.content}
+              timestamp={comment.timestamp}
+            />
+          ))}
+        {!data?.comments?.length && (
+          <Typography variant="subtitle2" color="textSecondary">
+            No comments yet. Be the first to leave one!
+          </Typography>
+        )}
+      </Box>
+    </Box>
+  );
+};
+
+export default CommentSection;
+
+
+===== login.jsx =====
+
+import * as React from "react";
+import { useState } from "react";
+import Button from "@mui/material/Button";
+import TextField from "@mui/material/TextField";
+import { Box, Container, Typography } from "@mui/material";
+import { LOGIN_ATTEMPT } from "../hasura/queries/users";
+import client from "../hasura/apolloclient";
+import { isEmpty } from "ramda";
+import { REGISTER_ATTEMPT } from "../hasura/mutations/users";
+
+const classes = {
+  dialog: {
+    backgroundColor: "#f0f0f0",
+    padding: "20px",
+    borderRadius: "10px",
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    width: "100%",
+    maxWidth: "400px",
+    minHeight: "250px",
+    position: "relative",
+    boxShadow: "0px 0px 10px rgba(0,0,0,0.1)",
+  },
+  overlay: {
+    position: "fixed",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0, 0, 0, 0.3)",
+    zIndex: 1,
+    display: "flex",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  heading: {
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    marginBottom: 2, 
+  },
+  headingText: {
+    paddingTop: 1,
+    paddingBottom: 2,
+  },
+  formContainer: {
+    mt: 1,
+    display: "flex",
+    flexDirection: "column",
+    width: "100%",
+    gap: 2,
+  },
+  credentialsField: {
+    width: "100%",
+  },
+  submitButton: {
+    mt: 2,
+  },
+  errorText: {
+    color: "error.main",
+    align: "center",
+  },
+  switchButton: {
+    marginTop: 2,
+  },
+};
+
+const LoginDialog = ({
+  loginDialogOpen,
+  setLoginDialogOpen,
+  setUserDetails,
+}) => {
+  const [isRegistering, setIsRegistering] = useState(false);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [registerError, setRegisterError] = useState("");
+
+  const handleLoginSubmit = async (event) => {
+    event.preventDefault();
+
+    try {
+      const { data } = await client.query({
+        query: LOGIN_ATTEMPT,
+        variables: { username: username, password: password },
+      });
+
+      if (isEmpty(data.users)) {
+        setLoginError("Sign in failed, check your credentials");
+      } else {
+        setUserDetails(data.users[0]);
+        setLoginDialogOpen(false);
+      }
+    } catch (error) {
+      console.error("Error during login:", error);
+      setLoginError("An error occurred during sign in.");
+    }
+  };
+
+  const handleRegisterSubmit = async (event) => {
+    event.preventDefault();
+
+    if (password !== confirmPassword) {
+      setRegisterError("Passwords do not match");
+      return;
+    }
+
+    try {
+      const { data } = await client.mutate({
+        mutation: REGISTER_ATTEMPT,
+        variables: { username: username, password: password },
+      });
+      if (data?.insert_users_one) {
+        setUserDetails(data.insert_users_one);
+        setLoginDialogOpen(false);
+      } else {
+        setRegisterError("Registration failed. Please try again.");
+      }
+    } catch (error) {
+      console.error("Error during registration:", error);
+      setRegisterError("An error occurred during registration.");
+    }
+  };
+
+  const closeDialog = (event) => {
+    if (event.target === event.currentTarget) {
+      setLoginDialogOpen(false);
+      setIsRegistering(false); 
+      setLoginError("");
+      setRegisterError("");
+    }
+  };
+
+  const switchToRegister = () => {
+    setIsRegistering(true);
+    setLoginError("");
+    setRegisterError("");
+  };
+
+  const switchToLogin = () => {
+    setIsRegistering(false);
+    setLoginError("");
+    setRegisterError("");
+  };
+
+  return (
+    loginDialogOpen && (
+      <Box sx={classes.overlay} onClick={closeDialog}>
+        <Container
+          component="main"
+          maxWidth="xs"
+          sx={classes.dialog}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <Box sx={classes.heading}>
+            <Typography variant="h5" sx={classes.headingText}>
+              {isRegistering ? "Register" : "Sign In"}
+            </Typography>
+          </Box>
+          <Box
+            component="form"
+            onSubmit={isRegistering ? handleRegisterSubmit : handleLoginSubmit}
+            sx={classes.formContainer}
+          >
+            <TextField
+              label="Username"
+              variant="outlined"
+              required
+              sx={classes.credentialsField}
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+            />
+            <TextField
+              label="Password"
+              type="password"
+              variant="outlined"
+              required
+              sx={classes.credentialsField}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            {isRegistering && (
+              <TextField
+                label="Confirm Password"
+                type="password"
+                variant="outlined"
+                required
+                sx={classes.credentialsField}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+              />
+            )}
+            {loginError && !isRegistering && (
+              <Typography sx={classes.errorText}>{loginError}</Typography>
+            )}
+            {registerError && isRegistering && (
+              <Typography sx={classes.errorText}>{registerError}</Typography>
+            )}
+            <Button
+              type="submit"
+              variant="contained"
+              fullWidth
+              sx={classes.submitButton}
+            >
+              {isRegistering ? "Register" : "Sign In"}
+            </Button>
+            <Button
+              onClick={isRegistering ? switchToLogin : switchToRegister}
+              fullWidth
+              sx={classes.switchButton}
+            >
+              {isRegistering
+                ? "Already have an account? Sign In"
+                : "Don't have an account? Register"}
+            </Button>
+          </Box>
+        </Container>
+      </Box>
+    )
+  );
+};
+
+export default LoginDialog;
+
+
+===== pageLayout.jsx =====
+
+import { Box } from "@mui/material";
+
+const PageLayout = ({ children }) => {
+  return (
+    <>
+      <Box
+        sx={{
+          width: "18%",
+          height: "100vh",
+          backgroundColor: "#BBDEFB",
+          position: "fixed",
+          top: 0,
+          left: 0,
+          zIndex: 1,
+        }}
+      />
+
+      <Box
+        sx={{
+          width: "18%",
+          height: "100vh",
+          backgroundColor: "#BBDEFB",
+          position: "fixed",
+          top: 0,
+          right: 0,
+          zIndex: 1,
+        }}
+      />
+
+      <Box
+        sx={{
+          marginLeft: "18%",
+          marginRight: "18%",
+          padding: 2,
+          position: "relative",
+          zIndex: 2,
+          overflowX: "hidden",
+        }}
+      >
+        {children}
+      </Box>
+    </>
+  );
+};
+
+export default PageLayout;
+
+
+===== toolbar.jsx =====
+
+import * as React from "react";
+import AppBar from "@mui/material/AppBar";
+import Box from "@mui/material/Box";
+import Toolbar from "@mui/material/Toolbar";
+import IconButton from "@mui/material/IconButton";
+import Typography from "@mui/material/Typography";
+import Menu from "@mui/material/Menu";
+import Container from "@mui/material/Container";
+import Avatar from "@mui/material/Avatar";
+import Button from "@mui/material/Button";
+import Tooltip from "@mui/material/Tooltip";
+import MenuItem from "@mui/material/MenuItem";
+import { stringAvatar } from "../utils/toolbar";
+
+const classes = {
+  appbar: {
+    backgroundColor: "#42A5F5",
+  },
+  loginButton: {
+    backgroundColor: "#1565C0",
+  },
+  title: {
+    mr: 2,
+    display: { xs: "none", md: "flex" },
+    fontFamily: "monospace",
+    fontWeight: 700,
+    letterSpacing: ".3rem",
+    color: "inherit",
+    textDecoration: "none",
+  },
+  mobileMenuBox: {
+    flexGrow: 1,
+    display: { xs: "flex", md: "none" },
+  },
+  desktopMenuBox: {
+    flexGrow: 1,
+    display: { xs: "none", md: "flex" },
+  },
+  navButton: {
+    my: 2,
+    color: "white",
+    display: "block",
+  },
+  menuText: {
+    textAlign: "center",
+  },
+  avatarButton: {
+    p: 0,
+  },
+  menu: {
+    mt: "45px",
+  },
+  promptBanner: {
+    backgroundColor: "#fff3e0",
+    color: "#000",
+    padding: "8px 16px",
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    flexWrap: "wrap",
+  },
+};
+
+const pages = ["News"];
+
+const ToolBar = ({
+  userDetails,
+  setUserDetails,
+  setCurrentArticle,
+  openLoginDialog,
+}) => {
+  const [anchorElNav, setAnchorElNav] = React.useState(null);
+  const [anchorElUser, setAnchorElUser] = React.useState(null);
+
+  const handleOpenUserMenu = (event) => {
+    setAnchorElUser(event.currentTarget);
+  };
+
+  const handleCloseUserMenu = () => {
+    setAnchorElUser(null);
+  };
+
+  return (
+    <>
+      <AppBar position="fixed" sx={classes.appbar}>
+        <Container maxWidth="xl">
+          <Toolbar disableGutters>
+            <img src="newsfulness.png" alt="Logo" style={{ width: 20 }} />
+            <Typography variant="h6" noWrap component="a" sx={classes.title}>
+              EWSFULNESS
+            </Typography>
+
+            <Box sx={classes.mobileMenuBox}>
+              <Menu
+                id="menu-appbar"
+                anchorEl={anchorElNav}
+                anchorOrigin={{
+                  vertical: "bottom",
+                  horizontal: "left",
+                }}
+                keepMounted
+                transformOrigin={{
+                  vertical: "top",
+                  horizontal: "left",
+                }}
+                open={Boolean(anchorElNav)}
+                disableScrollLock
+                sx={{ display: { xs: "block", md: "none" } }}
+              ></Menu>
+            </Box>
+
+            <Box sx={classes.desktopMenuBox}>
+              {pages.map((page) => (
+                <Button
+                  key={page}
+                  sx={classes.navButton}
+                  onClick={() => setCurrentArticle()}
+                >
+                  {page}
+                </Button>
+              ))}
+            </Box>
+
+            {userDetails ? (
+              <Box sx={{ flexGrow: 0 }}>
+                <Tooltip title="Open settings">
+                  <IconButton
+                    onClick={handleOpenUserMenu}
+                    sx={classes.avatarButton}
+                  >
+                    <Avatar {...stringAvatar(userDetails.username)} />
+                  </IconButton>
+                </Tooltip>
+                <Menu
+                  sx={classes.menu}
+                  anchorEl={anchorElUser}
+                  anchorOrigin={{
+                    vertical: "top",
+                    horizontal: "right",
+                  }}
+                  keepMounted
+                  transformOrigin={{
+                    vertical: "top",
+                    horizontal: "right",
+                  }}
+                  open={Boolean(anchorElUser)}
+                  onClose={handleCloseUserMenu}
+                  disableScrollLock
+                >
+                  <MenuItem
+                    onClick={() => {
+                      setUserDetails();
+                      handleCloseUserMenu();
+                    }}
+                  >
+                    <Typography sx={classes.menuText}>Logout</Typography>
+                  </MenuItem>
+                </Menu>
+              </Box>
+            ) : (
+              <Button
+                sx={classes.loginButton}
+                variant="contained"
+                color="white"
+                onClick={openLoginDialog}
+              >
+                Login
+              </Button>
+            )}
+          </Toolbar>
+        </Container>
+      </AppBar>
+
+      {!userDetails && (
+        <Box sx={classes.promptBanner}>
+          <Box sx={{ mb: { xs: 1, sm: 0 } }}>
+            <Typography variant="body1" sx={{ fontWeight: "bold" }}>
+              Get the best out of Newsfulness! 📰✨
+            </Typography>
+            <Typography variant="body2">
+              Log in or create an account to get personalized articles and interact with them
+            </Typography>
+          </Box>
+        </Box>
+      )}
+    </>
+  );
+};
+
+export default ToolBar;
+
+
+===== apolloClient.js =====
+
+import { ApolloClient, InMemoryCache, split, HttpLink } from '@apollo/client';
+import { WebSocketLink } from '@apollo/client/link/ws';
+import { getMainDefinition } from '@apollo/client/utilities';
+
+const httpLink = new HttpLink({
+  uri: 'http://localhost:8080/v1/graphql',
+});
+
+const wsLink = new WebSocketLink({
+  uri: 'ws://localhost:8080/v1/graphql',
+  options: {
+    reconnect: true,
+  },
+});
+
+const splitLink = split(
+  ({ query }) => {
+    const definition = getMainDefinition(query);
+    return (
+      definition.kind === 'OperationDefinition' &&
+      definition.operation === 'subscription'
+    );
+  },
+  wsLink,
+  httpLink,
+);
+
+const client = new ApolloClient({
+  link: splitLink,
+  cache: new InMemoryCache(),
+});
+
+export default client;
+
+
+===== comments.js =====
+
+import { gql } from "@apollo/client";
+
+export const ADD_COMMENT = gql`
+  mutation AddComment($article_id: uuid!, $author: String!, $content: String!) {
+    insert_comments_one(
+      object: { article_id: $article_id, author: $author, content: $content }
+    ) {
+      article_id
+      author
+      content
+    }
+  }
+`;
+
+
+===== likes.js =====
+
+import { gql } from "@apollo/client";
+
+export const LIKE_MUTATION = gql`
+  mutation like_mutation($article_id: uuid!, $user_id: uuid!) {
+    insert_likes_one(object: { article_id: $article_id, user_id: $user_id }) {
+      user_id
+      article_id
+    }
+  }
+`;
+
+export const UNLIKE_MUTATION = gql`
+  mutation unlike_mutation($article_id: uuid!, $user_id: uuid!) {
+    delete_likes_by_pk(article_id: $article_id, user_id: $user_id) {
+      article_id
+      user_id
+    }
+  }
+`;
+
+
+===== users.js =====
+
+import { gql } from "@apollo/client";
+
+export const REGISTER_ATTEMPT = gql`
+  mutation RegisterAttempt($username: String!, $password: String!) {
+    insert_users_one(object: { username: $username, password: $password }) {
+      username
+      id
+    }
+  }
+`;
+
+
+===== user_interests.js =====
+
+import { gql } from "@apollo/client";
+
+export const UPDATE_USER_INTERESTS = gql`
+  mutation UpdateUserInterests($interests: [user_interests_insert_input!]!) {
+    insert_user_interests(
+      objects: $interests
+      on_conflict: {
+        constraint: user_interests_user_id_category_key
+        update_columns: [percent]
+      }
+    ) {
+      affected_rows
+    }
+  }
+`;
+
+
+===== comments.js =====
+
+import { gql } from "@apollo/client";
+
+export const GET_COMMENTS = gql`
+  query getComments($article_id: uuid!) {
+    comments(where: { article_id: { _eq: $article_id } }) {
+      id
+      author
+      content
+      timestamp
+    }
+  }
+`;
+
+
+===== likes.js =====
+
+import { gql } from "@apollo/client";
+
+export const LIKE_QUERY = gql`
+  query like_query($article_id: uuid!, $user_id: uuid!) {
+    likes(
+      where: {
+        article_id: { _eq: $article_id }
+        user_id: { _eq: $user_id }
+      }
+    ) {
+      article_id
+      user_id
+    }
+  }
+`;
+
+
+===== users.js =====
+
+import { gql } from "@apollo/client";
+
+export const LOGIN_ATTEMPT = gql`
+  query getUserByCredentials($username: String!, $password: String!) {
+    users(where: { _and: { username: { _eq: $username }, password: { _eq: $password } } }) {
+      username
+      id
+    }
+  }
+`;
+
+
+===== articles.js =====
+
+import { gql } from "@apollo/client";
+
+export const GET_ARTICLES = gql`
+  subscription get_articles {
+    articles {
+      content
+      id
+      image_url
+      published_at
+      source
+      title
+      url
+      article_categories {
+        category
+        percent
+      }
+    }
+  }
+`;
+
+
+===== user_interests.js =====
+
+import { gql } from "@apollo/client";
+
+export const GET_USER_INTERESTS = gql`
+  subscription getUserInterests($user_id: uuid!) {
+    user_interests(where: { user_id: { _eq: $user_id } }) {
+      category
+      percent
+    }
+  }
+`;
+
+
+===== main.jsx =====
+
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { ApolloProvider } from '@apollo/client'
+import App from './App.jsx'
+import client from './hasura/apolloclient.js'
+
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <ApolloProvider client={client}>
+      <App />
+    </ApolloProvider>
+  </StrictMode>,
+)
+
+===== toolbar.js =====
+
+export const stringToColor = (string) => {
+  let hash = 0;
+  let i;
+
+  for (i = 0; i < string.length; i += 1) {
+    hash = string.charCodeAt(i) + ((hash << 5) - hash);
+  }
+
+  let color = "#";
+  
+  for (i = 0; i < 3; i += 1) {
+    const value = (hash >> (i * 8)) & 0xff;
+    color += `00${value.toString(16)}`.slice(-2);
+  }
+
+  return color;
+};
+
+export const stringAvatar = (name) => {
+  const nameParts = name.trim().split(" ");
+  const firstInitial = nameParts[0]?.[0] || '';
+  const secondInitial = nameParts[1]?.[0] || '';
+
+  return {
+    sx: {
+      bgcolor: stringToColor(name),
+    },
+    children: `${firstInitial}${secondInitial}`,
+  };
+};
+
+
+===== vite.config.js =====
+
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    port: 3000,
+  },
+})

@@ -1,0 +1,22 @@
+export const securityQuestions = [
+  "What was your childhood nickname?",
+  "What is the name of your childhood best friend?",
+  "What is your oldest sibling's middle name?",
+  "What was the first car you owned?",
+  "What is the name of the street you grew up on?",
+  "What was your favorite subject in high school?",
+  "What is the name of your first pet?",
+  "What was the first concert you attended?",
+  "What is your mother's maiden name?",
+  "In what city were you born?",
+  "What is the first name of your favorite elementary school teacher?",
+  "What was the make and model of your first car?",
+  "What is your favorite book?",
+  "What was the name of your high school mascot?",
+  "What is the name of your favorite sports team?",
+  "What is the name of the hospital where you were born?",
+  "What is your favorite movie?",
+  "What is the name of your favorite vacation spot?",
+  "What is your paternal grandmother's maiden name?",
+  "What is your maternal grandfather's first name?"
+];
